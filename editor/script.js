@@ -74,7 +74,6 @@ const e_info_container = document.getElementById('info_container');
 const e_info = document.getElementById('info');
 const e_debug = document.getElementById('debug');
 const e_toggle_running = document.getElementById('toggle_running');
-const e_build_uf2 = document.getElementById('build_uf2');
 const e_toggle_view = document.getElementById('toggle_view');
 const e_change_color = document.getElementById('change_color');
 const e_permalink = document.getElementById('permalink');
@@ -450,38 +449,28 @@ async function get_text (url) {
   return text;
 }
 
-/**
- * Make a GET request to the Black Box backend.
- * @param {string} route
- * @returns {string|undefined}
- */
 async function backend_get (route) {
-  const response = await fetch(`https://black-box-backend.a.selfhosted.hackclub.com/${route}`);
+  const response = await fetch(`/permagen/${route}`);
   let text;
   if (response.ok) {
     text = await response.text();
   } else {
-    throw new Error(`Invalid request: GET /${route}`);
+    throw new Error(`Invalid request: GET /permagen/${route} (${response.status})`);
   }
   return text;
 }
 
-/**
- * Make a POST request to the Black Box backend.
- * @param {string} route
- * @param {string} body
- * @returns {object|undefined}
- */
 async function backend_post (route, body) {
-  const response = await fetch(`https://black-box-backend.a.selfhosted.hackclub.com/${route}`, {
+  const response = await fetch(`/permagen/${route}`, {
     method: 'POST',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
     body,
   });
-  let json;
-  if (response.ok) {
-    json = await response.json();
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '');
+    throw new Error(detail || `Invalid request: POST /permagen/${route} (${response.status})`);
   }
-  return json;
+  return response.json();
 }
 
 /**
@@ -515,16 +504,24 @@ e_change_color.onclick = function () {
   draw_to_canvas(_on_pixels);
 }
 
-/**
- * Callback for `#permalink`.
- * Generate a permanent link to the code in the editor.
- */
 e_permalink.onclick = async function () {
   const doc = editor_view.state.doc.toString();
-  // TODO: rejected case
-  backend_post('permagen', doc).then(json => {
-    window.location.href = `${window.location.href.split('?')[0]}?code=${json.permacode}`;
-  });
+  const before = e_permalink.textContent;
+  e_permalink.textContent = 'Saving...';
+  e_permalink.disabled = true;
+  try {
+    const { permacode } = await backend_post('permagen', doc);
+    window.location.href = `${window.location.href.split('?')[0]}?code=${permacode}`;
+  } catch (e) {
+    console.log(e);
+    e_permalink.textContent = 'Failed';
+    e_info_container.classList.remove('dn');
+    e_info.innerHTML = `Permalink failed: ${format(e.message)}`;
+    setTimeout(() => {
+      e_permalink.textContent = before;
+      e_permalink.disabled = false;
+    }, 2500);
+  }
 }
 
 /**
@@ -600,37 +597,6 @@ e_toggle_running.onclick = async function () {
       console.log(e.stack);
     }
   }
-}
-
-e_build_uf2.onclick = async function () {
-  const code = editor_view.state.doc.toString();
-  console.log('[main] building uf2...');
-  e_status.className = 'warning';
-  e_status.innerHTML = 'Status: Building...';
-  // grab the code and send it to the compiler
-  const response = await fetch("/compile", {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code, compileUF2: true }),
-  });
-  const { error, codeId } = await response.json();
-  if (error) {
-    console.log(error);
-    e_status.className = 'error';
-    e_status.innerText = `Error: ${format(error)}`;
-    return;
-  }
-  const uf2Url = "/intermediate_files/" + codeId + "/blackbox-os-arduino.ino.uf2";
-  const a = document.createElement('a');
-  a.href = uf2Url;
-  a.download = "blackbox-project.uf2";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  e_status.className = '';
-  e_status.innerHTML = 'Status: Not running';
-  e_info_container.classList.remove('dn');
-  e_info.innerHTML = 'Downloaded .uf2';
 }
 
 async function init () {

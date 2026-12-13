@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>browser check</title>
+<script type="module">
+window.checkFile = async (path, steps) => {
+  const source = await fetch(path).then((r) => r.text());
+  return window.check(source, steps);
+};
+
+window.check = (source, steps) => new Promise((resolve) => {
+  const worker = new Worker('/editor/worker.js', { type: 'module' });
+  const marks = [];
+  const debug = [];
+  const errors = [];
+  const tones = [];
+  let drawn = null;
+
+  worker.onmessage = ({ data }) => {
+    if (data.message === 'draw_to_canvas') {
+      const rows = Array.from({ length: 8 }, () => new Array(8).fill('0'));
+      for (const i of data.on_pixels) rows[(i / 8) | 0][i % 8] = '1';
+      drawn = rows.map((r) => r.join('')).join('/');
+    }
+    if (data.message === 'tone') tones.push(`on:${data.frequency}`);
+    if (data.message === 'no_tone') tones.push('off');
+    if (data.message === 'console_write') (data.panic ? errors : debug).push(data.text);
+  };
+  worker.onerror = (e) => errors.push(e.message);
+
+  const send = (message, data = {}) =>
+    new Promise((ok, no) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = ({ data: reply }) => {
+        channel.port1.close();
+        reply?.error ? no(new Error(reply.error)) : ok(reply?.result);
+      };
+      worker.postMessage({ message, ...data }, [channel.port2]);
+    });
+
+  (async () => {
+    try {
+      await send('initialize_emu');
+      await send('compile_code', { code: source });
+      await send('main');
+      for (const step of steps) {
+        if (step.press || step.release) {
+          await send('button', { button: step.press ?? step.release, state: Boolean(step.press) });
+        }
+        if (step.wait) await new Promise((r) => setTimeout(r, step.wait));
+        if (step.log) marks.push({ label: step.log, display: drawn });
+      }
+      await send('stop');
+      resolve({ ok: errors.length === 0, display: drawn, tones, errors, marks, debugOutput: debug });
+    } catch (e) {
+      resolve({ ok: false, errors: [...errors, e.message], display: drawn, tones });
+    } finally {
+      worker.terminate();
+    }
+  })();
+});
+</script>
+ok

@@ -1,18 +1,16 @@
 {
   "name": "black-box",
-  "version": "1.0.0",
+  "version": "2.0.0",
+  "private": true,
   "description": "**[Website](https://blackbox.hackclub.com)** / **Gallery** (coming soon)",
-  "main": "server.js",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node server.js"
+    "start": "vercel dev --listen 3000",
+    "build": "./scripts/ci-build.sh",
+    "build:toolchain": "./scripts/ci-build.sh",
+    "test": "node --import ./test/setup.js --test test/*.test.js"
   },
-  "author": "",
-  "license": "ISC",
   "dependencies": {
-    "express": "^4.21.2",
-    "express-rate-limit": "^7.5.0",
-    "minimist": "^1.2.8",
-    "morgan": "^1.10.0"
+    "@vercel/blob": "^2.9.0"
   }
 }

@@ -1,14 +1,69 @@
 {
-  "builds": [
+  "framework": null,
+  "buildCommand": "./scripts/ci-build.sh",
+  "outputDirectory": ".",
+  "rewrites": [
     {
-      "src": "server.js",
-      "use": "@vercel/node"
+      "source": "/permagen",
+      "destination": "/api/permagen"
+    },
+    {
+      "source": "/permagen/health",
+      "destination": "/api/permagen?path=health"
+    },
+    {
+      "source": "/permagen/:code([0-9a-f]{6})",
+      "destination": "/api/permagen?path=:code"
     }
   ],
-  "routes": [
+  "headers": [
     {
-      "src": "/(.*)",
-      "dest": "server.js"
+      "source": "/(.*)\\.wasm",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/wasm"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/editor/toolchain/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/editor",
+      "destination": "/editor/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/build",
+      "destination": "/build/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/gallery",
+      "destination": "/gallery/index.html",
+      "permanent": false
     }
   ]
 }

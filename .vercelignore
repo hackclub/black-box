@@ -1,0 +1,13 @@
+blackbox-os-arduino/
+test/
+bin/
+_check/
+_diagnose/
+_probe/
+.toolchain-work/
+.vercel/
+node_modules/
+*.log
+arduino-cli.yaml
+build.sh
+shell.nix
